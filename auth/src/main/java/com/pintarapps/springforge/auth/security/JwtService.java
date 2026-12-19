@@ -1,5 +1,6 @@
 package com.pintarapps.springforge.auth.security;
 
+import com.pintarapps.springforge.auth.entity.Role;
 import com.pintarapps.springforge.auth.entity.User;
 import lombok.Getter;
 import org.springframework.beans.factory.annotation.Value;
@@ -42,7 +43,7 @@ public class JwtService {
                 .expiresAt(expiresAt)
                 .claim("username", user.getUsername())
                 .claim("email", user.getEmail())
-                .claim("role", user.getRole().name())
+                .claim("roles", user.getRoles().stream().map(Role::getName).toList())
                 .build();
         JwsHeader header = JwsHeader.with(SignatureAlgorithm.RS256).build();
         return jwtEncoder.encode(JwtEncoderParameters.from(header, claims)).getTokenValue();

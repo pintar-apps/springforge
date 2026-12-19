@@ -1,15 +1,14 @@
 package com.pintarapps.springforge.auth.model.response;
 
-import com.pintarapps.springforge.auth.model.UserRole;
-
 import java.time.Instant;
+import java.util.Set;
 import java.util.UUID;
 
 public record UserResponse(
         UUID id,
         String username,
         String email,
-        UserRole role,
+        Set<String> roles,
         boolean enabled,
         Instant createdAt
 ) {
