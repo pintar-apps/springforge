@@ -23,8 +23,11 @@ security:
   jwt:
     issuer: springforge-auth
     access-token-expiration: 600
-    public-key-location: ${JWT_PUBLIC_KEY_LOCATION:file:./secrets/public.pem}
-    private-key-location: ${JWT_PRIVATE_KEY_LOCATION:file:./secrets/private.pem}
+    key-directory: ${JWT_KEY_DIRECTORY:./data/keys}
+    rotation-interval: 30s
+    rotation-check-interval: PT10S
+    key-retention-period: PT20s
+    cleanup-check-interval: PT1S
 
   refresh-token:
     expiration-days: 7
