@@ -16,18 +16,16 @@ import java.time.Instant;
 public class JwtService {
 
     private final JwtEncoder jwtEncoder;
-    private final JwtDecoder jwtDecoder;
     private final RsaKeyInitializer rsaKeyInitializer;
     private final String issuer;
 
     @Getter
     private final long accessTokenExpiration;
 
-    public JwtService(JwtEncoder jwtEncoder, JwtDecoder jwtDecoder, RsaKeyInitializer rsaKeyInitializer,
+    public JwtService(JwtEncoder jwtEncoder, RsaKeyInitializer rsaKeyInitializer,
             @Value("${security.jwt.issuer}") String issuer, @Value("${security.jwt.access-token-expiration}") long accessTokenExpiration
     ) {
         this.jwtEncoder = jwtEncoder;
-        this.jwtDecoder = jwtDecoder;
         this.rsaKeyInitializer = rsaKeyInitializer;
         this.issuer = issuer;
         this.accessTokenExpiration = accessTokenExpiration;
@@ -49,9 +47,5 @@ public class JwtService {
 
         JwsHeader header = JwsHeader.with(SignatureAlgorithm.RS256).keyId(rsaKeyInitializer.getActiveKid()).build();
         return jwtEncoder.encode(JwtEncoderParameters.from(header, claims)).getTokenValue();
-    }
-
-    public Jwt decodeToken(String token) {
-        return jwtDecoder.decode(token);
     }
 }

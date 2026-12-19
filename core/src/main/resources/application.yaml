@@ -17,8 +17,20 @@ spring:
   flyway:
     enabled: true
 
+security:
+  jwt:
+    issuer: springforge-auth
+    jwk-set-uri: http://localhost:8082/.well-known/jwks.json
+
 management:
   endpoints:
     web:
       exposure:
         include: health
+
+logging:
+  level:
+    org.hibernate: ERROR
+    org.hibernate.type: ERROR
+    org.hibernate.SQL: OFF
+    org.hibernate.orm.jdbc.bind: OFF
