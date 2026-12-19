@@ -17,6 +17,19 @@ spring:
   flyway:
     enabled: true
 
+security:
+  jwt:
+    issuer: springforge-auth
+    access-token-expiration: 600
+    public-key-location: ${JWT_PUBLIC_KEY_LOCATION:file:./secrets/public.pem}
+    private-key-location: ${JWT_PRIVATE_KEY_LOCATION:file:./secrets/private.pem}
+
+  refresh-token:
+    expiration-days: 7
+    cookie-name: SPRINGFORGE_REFRESH
+    cookie-secure: ${COOKIE_SECURE:true}
+    cookie-same-site: Strict
+
 management:
   endpoints:
     web:
