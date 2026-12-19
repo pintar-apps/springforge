@@ -45,4 +45,15 @@ public class GlobalExceptionHandler {
         );
         return ResponseEntity.status(exception.getStatusCode()).body(response);
     }
+
+    @ExceptionHandler(Exception.class)
+    public ResponseEntity<Map<String, Object>> handleUnexpectedException(@NonNull Exception exception) {
+        Map<String, Object> response = Map.of(
+                "status", HttpStatus.INTERNAL_SERVER_ERROR.value(),
+                "error", "INTERNAL_SERVER_ERROR",
+                "message", "An unexpected error occurred.",
+                "fieldErrors", Map.of()
+        );
+        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(response);
+    }
 }

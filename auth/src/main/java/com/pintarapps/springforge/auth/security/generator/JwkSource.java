@@ -32,8 +32,7 @@ public final class JwkSource implements JWKSource<SecurityContext> {
 
     @Override
     public List<JWK> get(@NonNull JWKSelector jwkSelector, SecurityContext context) {
-        List<RSAKey> availableKeys = rsaKeyInitializer.getAllKeys();
-        JWKSet jwkSet = new JWKSet(availableKeys.stream().map(key -> (JWK) key).toList());
+        JWKSet jwkSet = new JWKSet(rsaKeyInitializer.getRsaKey());
         return jwkSelector.select(jwkSet);
     }
 }
