@@ -8,12 +8,14 @@ import com.pintarapps.springforge.auth.model.result.LoginResult;
 import com.pintarapps.springforge.auth.service.LoginService;
 import com.pintarapps.springforge.auth.service.RegisterService;
 import jakarta.validation.Valid;
+import org.jspecify.annotations.NonNull;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseCookie;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.web.csrf.CsrfToken;
+import org.springframework.web.bind.annotation.CookieValue;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -58,19 +60,45 @@ public class AuthController {
     @PostMapping("/login")
     public ResponseEntity<AuthResponse> login(@Valid @RequestBody LoginRequest request) {
         LoginResult result = loginService.login(request);
-        ResponseCookie refreshCookie = ResponseCookie
-                .from(refreshTokenCookieName, result.refreshToken())
+        return ResponseEntity.ok().header(HttpHeaders.SET_COOKIE, createRefreshTokenCookie(result.refreshToken()).toString()).body(result.response());
+    }
+
+    @PostMapping("/refresh")
+    public ResponseEntity<AuthResponse> refresh(@CookieValue(name = "${security.refresh-token.cookie-name}", required = false) String refreshToken) {
+        LoginResult result = loginService.refresh(refreshToken);
+        return ResponseEntity.ok().header(HttpHeaders.SET_COOKIE, createRefreshTokenCookie(result.refreshToken()).toString()).body(result.response());
+    }
+
+    @PostMapping("/logout")
+    public ResponseEntity<Void> logout(@CookieValue(name = "${security.refresh-token.cookie-name}", required = false) String refreshToken) {
+        loginService.logout(refreshToken);
+        return ResponseEntity.noContent().header(HttpHeaders.SET_COOKIE, clearRefreshTokenCookie().toString()).build();
+    }
+
+    @GetMapping("/csrf")
+    public CsrfToken csrf(CsrfToken csrfToken) {
+        return csrfToken;
+    }
+
+    private @NonNull ResponseCookie createRefreshTokenCookie(String refreshToken) {
+        return ResponseCookie
+                .from(refreshTokenCookieName, refreshToken)
                 .httpOnly(true)
                 .secure(refreshTokenCookieSecure)
                 .sameSite(refreshTokenCookieSameSite)
                 .path("/api/v1/auth")
                 .maxAge(Duration.ofDays(refreshTokenExpirationDays))
                 .build();
-        return ResponseEntity.ok().header(HttpHeaders.SET_COOKIE, refreshCookie.toString()).body(result.response());
     }
 
-    @GetMapping("/csrf")
-    public CsrfToken csrf(CsrfToken csrfToken) {
-        return csrfToken;
+    private @NonNull ResponseCookie clearRefreshTokenCookie() {
+        return ResponseCookie
+                .from(refreshTokenCookieName, "")
+                .httpOnly(true)
+                .secure(refreshTokenCookieSecure)
+                .sameSite(refreshTokenCookieSameSite)
+                .path("/api/v1/auth")
+                .maxAge(Duration.ZERO)
+                .build();
     }
 }

@@ -10,7 +10,6 @@ import com.pintarapps.springforge.auth.model.result.LoginResult;
 import com.pintarapps.springforge.auth.repository.RefreshTokenRepository;
 import com.pintarapps.springforge.auth.repository.UserRepository;
 import com.pintarapps.springforge.auth.security.JwtService;
-import org.jetbrains.annotations.Contract;
 import org.jspecify.annotations.NonNull;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
@@ -41,9 +40,12 @@ public class LoginService {
     private final JwtService jwtService;
     private final long refreshTokenExpirationDays;
 
-    public LoginService(UserRepository userRepository, RefreshTokenRepository refreshTokenRepository,
-                        PasswordEncoder passwordEncoder, JwtService jwtService,
-                        @Value("${security.refresh-token.expiration-days}") long refreshTokenExpirationDays
+    public LoginService(
+            UserRepository userRepository,
+            RefreshTokenRepository refreshTokenRepository,
+            PasswordEncoder passwordEncoder,
+            JwtService jwtService,
+            @Value("${security.refresh-token.expiration-days}") long refreshTokenExpirationDays
     ) {
         this.userRepository = userRepository;
         this.refreshTokenRepository = refreshTokenRepository;
@@ -60,7 +62,6 @@ public class LoginService {
 
         if (password.getBytes(StandardCharsets.UTF_8).length > 72) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Password must not exceed 72 bytes.");
         User user = userRepository.findByUsernameOrEmail(identifier, normalizedEmail).orElseThrow(this::invalidCredentials);
-
         if (!passwordEncoder.matches(password, user.getPassword())) throw invalidCredentials();
         if (!user.isEnabled()) throw invalidCredentials();
 
@@ -73,6 +74,57 @@ public class LoginService {
 
         refreshTokenRepository.save(new RefreshToken(user, refreshTokenHash, familyId, expiresAt));
 
+        AuthResponse authResponse = createAuthResponse(user, accessToken);
+        return new LoginResult(authResponse, rawRefreshToken);
+    }
+
+    @Transactional(noRollbackFor = ResponseStatusException.class)
+    public LoginResult refresh(String rawRefreshToken) {
+        if (rawRefreshToken == null || rawRefreshToken.isBlank()) throw invalidRefreshToken();
+
+        String tokenHash = hashRefreshToken(rawRefreshToken);
+        RefreshToken currentToken = refreshTokenRepository.findByTokenHash(tokenHash).orElseThrow(this::invalidRefreshToken);
+        if (currentToken.isRevoked()) {
+            revokeTokenFamily(currentToken.getFamilyId());
+            throw invalidRefreshToken();
+        }
+
+        if (currentToken.isExpired()) {
+            currentToken.revoke();
+            throw invalidRefreshToken();
+        }
+
+        User user = currentToken.getUser();
+        if (!user.isEnabled()) {
+            revokeTokenFamily(currentToken.getFamilyId());
+            throw invalidRefreshToken();
+        }
+
+        currentToken.revoke();
+
+        String newRawRefreshToken = generateRefreshToken();
+        String newRefreshTokenHash = hashRefreshToken(newRawRefreshToken);
+
+        Instant expiresAt = Instant.now().plusSeconds(refreshTokenExpirationDays * 24 * 60 * 60);
+        refreshTokenRepository.save(new RefreshToken(user, newRefreshTokenHash, currentToken.getFamilyId(), expiresAt));
+
+        String accessToken = jwtService.generateAccessToken(user);
+        AuthResponse authResponse = createAuthResponse(user, accessToken);
+        return new LoginResult(authResponse, newRawRefreshToken);
+    }
+
+    @Transactional
+    public void logout(String rawRefreshToken) {
+        if (rawRefreshToken == null || rawRefreshToken.isBlank()) return;
+        String tokenHash = hashRefreshToken(rawRefreshToken);
+        refreshTokenRepository.findByTokenHash(tokenHash).ifPresent(RefreshToken::revoke);
+    }
+
+    private void revokeTokenFamily(UUID familyId) {
+        refreshTokenRepository.findAllByFamilyId(familyId).forEach(RefreshToken::revoke);
+    }
+
+    private @NonNull AuthResponse createAuthResponse(@NonNull User user, String accessToken) {
         UserResponse userResponse = new UserResponse(
                 user.getId(),
                 user.getUsername(),
@@ -81,8 +133,7 @@ public class LoginService {
                 user.isEnabled(),
                 user.getCreatedAt()
         );
-        AuthResponse authResponse = new AuthResponse(accessToken, "Bearer", jwtService.getAccessTokenExpiration(), userResponse);
-        return new LoginResult(authResponse, rawRefreshToken);
+        return new AuthResponse(accessToken, "Bearer", jwtService.getAccessTokenExpiration(), userResponse);
     }
 
     private String generateRefreshToken() {
@@ -100,8 +151,11 @@ public class LoginService {
         }
     }
 
-    @Contract(" -> new")
     private @NonNull ResponseStatusException invalidCredentials() {
         return new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid username or password.");
+    }
+
+    private @NonNull ResponseStatusException invalidRefreshToken() {
+        return new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid refresh token.");
     }
 }

@@ -25,12 +25,12 @@ security:
     issuer: springforge-auth
     key-id: springforge-auth
     access-token-expiration: 600
-    key-directory: ${JWT_KEY_DIRECTORY:./data/keys}
+    key-directory: ./data/keys
 
   refresh-token:
     expiration-days: 7
     cookie-name: REFRESH
-    cookie-secure: ${COOKIE_SECURE:true}
+    cookie-secure: true
     cookie-same-site: Strict
 
 management:
