@@ -3,6 +3,7 @@ package com.pintarapps.springforge.auth.security;
 import com.pintarapps.springforge.auth.entity.Role;
 import com.pintarapps.springforge.auth.entity.User;
 import lombok.Getter;
+import org.jspecify.annotations.NonNull;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.oauth2.jose.jws.SignatureAlgorithm;
 import org.springframework.security.oauth2.jwt.*;
@@ -32,7 +33,7 @@ public class JwtService {
         this.accessTokenExpiration = accessTokenExpiration;
     }
 
-    public String generateAccessToken(User user) {
+    public String generateAccessToken(@NonNull User user) {
         Instant now = Instant.now();
         Instant expiresAt = now.plusSeconds(accessTokenExpiration);
 

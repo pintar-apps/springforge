@@ -28,7 +28,7 @@ security:
 
   refresh-token:
     expiration-days: 7
-    cookie-name: SPRINGFORGE_REFRESH
+    cookie-name: REFRESH
     cookie-secure: ${COOKIE_SECURE:true}
     cookie-same-site: Strict
 

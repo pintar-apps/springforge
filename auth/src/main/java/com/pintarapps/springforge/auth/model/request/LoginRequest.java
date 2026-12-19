@@ -12,6 +12,5 @@ public record LoginRequest(
         @NotBlank(message = "Password is required.")
         @Size(min = 1, max = 72, message = "Password must not exceed 72 characters.")
         String password
-
 ) {
 }
