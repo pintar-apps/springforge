@@ -3,6 +3,7 @@ package com.pintarapps.springforge.auth.security.generator;
 import com.nimbusds.jose.jwk.JWKSet;
 import com.nimbusds.jose.jwk.RSAKey;
 import jakarta.annotation.PostConstruct;
+import lombok.Getter;
 import org.jspecify.annotations.NonNull;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
@@ -24,14 +25,16 @@ import java.util.Set;
 @Component
 public class RsaKeyInitializer {
 
-    @Value("${security.jwt.issuer}")
-    private String KEY_ID;
-
     private final Path keyDirectory;
     private final Path privateKeyPath;
     private final Path publicKeyPath;
 
+    @Value("${security.jwt.key-id}")
+    private String keyId;
+
     private RSAPrivateKey privateKey;
+
+    @Getter
     private RSAPublicKey publicKey;
 
     public RsaKeyInitializer(@Value("${security.jwt.key-directory}") String keyDirectory) {
@@ -59,19 +62,16 @@ public class RsaKeyInitializer {
     }
 
     public String getActiveKid() {
-        return KEY_ID;
-    }
-
-    public Map<String, Object> getPublicJwkSet() {
-        RSAKey publicRsaKey = new RSAKey.Builder(publicKey).keyID(KEY_ID).build();
-        return new JWKSet(publicRsaKey).toJSONObject();
+        return keyId;
     }
 
     public RSAKey getRsaKey() {
-        return new RSAKey.Builder(publicKey)
-                .privateKey(privateKey)
-                .keyID(KEY_ID)
-                .build();
+        return new RSAKey.Builder(publicKey).privateKey(privateKey).keyID(keyId).build();
+    }
+
+    public Map<String, Object> getPublicJwkSet() {
+        RSAKey publicRsaKey = new RSAKey.Builder(publicKey).keyID(keyId).build();
+        return new JWKSet(publicRsaKey).toJSONObject();
     }
 
     private void generateKeys() throws Exception {

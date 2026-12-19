@@ -48,8 +48,12 @@ public class SecurityConfig {
     }
 
     @Bean
-    public JwtDecoder jwtDecoder(JwkSource jwkSource) {
-        NimbusJwtDecoder decoder = NimbusJwtDecoder.withJwkSource(jwkSource).jwsAlgorithm(SignatureAlgorithm.RS256).build();
+    public JwtDecoder jwtDecoder(@NonNull RsaKeyInitializer rsaKeyInitializer) {
+        NimbusJwtDecoder decoder = NimbusJwtDecoder
+                .withPublicKey(rsaKeyInitializer.getPublicKey())
+                .signatureAlgorithm(SignatureAlgorithm.RS256)
+                .build();
+
         decoder.setJwtValidator(JwtValidators.createDefaultWithIssuer(issuer));
         return decoder;
     }

@@ -23,6 +23,7 @@ spring:
 security:
   jwt:
     issuer: springforge-auth
+    key-id: springforge-auth
     access-token-expiration: 600
     key-directory: ${JWT_KEY_DIRECTORY:./data/keys}
 
