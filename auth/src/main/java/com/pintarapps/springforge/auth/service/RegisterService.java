@@ -43,7 +43,7 @@ public class RegisterService {
         Role role = roleRepository.findByName("USER").orElseThrow(() -> new IllegalStateException("Default USER role not found."));
         String passwordHash = passwordEncoder.encode(password);
 
-        User savedUser = userRepository.save(new User(username, email, passwordHash, role));
+        User savedUser = userRepository.saveAndFlush(new User(username, email, passwordHash, role));
         return new UserResponse(
                 savedUser.getId(),
                 savedUser.getUsername(),
