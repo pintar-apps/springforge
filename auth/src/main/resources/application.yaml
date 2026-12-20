@@ -13,12 +13,35 @@ spring:
 
   jpa:
     open-in-view: false
+    show-sql: false
+    hibernate:
+      ddl-auto: validate
 
   flyway:
     enabled: true
+
+security:
+  jwt:
+    issuer: springforge-auth
+    key-id: springforge-auth
+    access-token-expiration: 600
+    key-directory: ./data/keys
+
+  refresh-token:
+    expiration-days: 7
+    cookie-name: REFRESH
+    cookie-secure: true
+    cookie-same-site: Strict
 
 management:
   endpoints:
     web:
       exposure:
         include: health
+
+logging:
+  level:
+    org.hibernate: ERROR
+    org.hibernate.type: ERROR
+    org.hibernate.SQL: OFF
+    org.hibernate.orm.jdbc.bind: OFF

@@ -55,3 +55,6 @@ application-dev-local.yaml
 .DS_Store
 Thumbs.db
 Desktop.ini
+
+# RSA keys
+**/data/keys/
