@@ -41,8 +41,7 @@ public class ProjectService {
     @Transactional
     public ProjectResponse update(UUID id, UUID ownerId, @NonNull UpdateProjectRequest request) {
         Project project = findProject(id, ownerId);
-        project.setName(request.name());
-        project.setDescription(request.description());
+        project.update(request.name(), request.description());
         return ProjectResponse.from(projectRepository.saveAndFlush(project));
     }
 

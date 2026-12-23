@@ -1,0 +1,25 @@
+spring:
+  datasource:
+    url: jdbc:h2:mem:springforge_core_test;DB_CLOSE_DELAY=-1
+    username: sa
+    password:
+    driver-class-name: org.h2.Driver
+
+  jpa:
+    hibernate:
+      ddl-auto: create-drop
+    open-in-view: false
+
+  flyway:
+    enabled: false
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+
+security:
+  jwt:
+    issuer: springforge-auth
+    jwk-set-uri: http://localhost:8082/.well-known/jwks.json
