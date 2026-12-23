@@ -1,12 +1,14 @@
 package com.pintarapps.springforge.auth.security.config;
 
 import com.pintarapps.springforge.auth.security.JwtAuthenticationConverter;
+import com.pintarapps.springforge.auth.security.filter.RateLimitAuthenticationFilter;
 import com.pintarapps.springforge.auth.security.generator.JwkSource;
 import com.pintarapps.springforge.auth.security.generator.RsaKeyInitializer;
 import org.jspecify.annotations.NonNull;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
@@ -21,6 +23,7 @@ import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
+import org.springframework.security.web.csrf.CsrfFilter;
 import org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler;
 
 @Configuration
@@ -32,9 +35,11 @@ public class SecurityConfig {
     private String issuer;
 
     private final JwtAuthenticationConverter jwtAuthenticationConverter;
+    private final RateLimitAuthenticationFilter rateLimitAuthenticationFilter;
 
-    public SecurityConfig(JwtAuthenticationConverter jwtAuthenticationConverter) {
+    public SecurityConfig(JwtAuthenticationConverter jwtAuthenticationConverter, RateLimitAuthenticationFilter rateLimitAuthenticationFilter) {
         this.jwtAuthenticationConverter = jwtAuthenticationConverter;
+        this.rateLimitAuthenticationFilter = rateLimitAuthenticationFilter;
     }
 
     @Bean
@@ -49,11 +54,7 @@ public class SecurityConfig {
 
     @Bean
     public JwtDecoder jwtDecoder(@NonNull RsaKeyInitializer rsaKeyInitializer) {
-        NimbusJwtDecoder decoder = NimbusJwtDecoder
-                .withPublicKey(rsaKeyInitializer.getPublicKey())
-                .signatureAlgorithm(SignatureAlgorithm.RS256)
-                .build();
-
+        NimbusJwtDecoder decoder = NimbusJwtDecoder.withPublicKey(rsaKeyInitializer.getPublicKey()).signatureAlgorithm(SignatureAlgorithm.RS256).build();
         decoder.setJwtValidator(JwtValidators.createDefaultWithIssuer(issuer));
         return decoder;
     }
@@ -76,25 +77,21 @@ public class SecurityConfig {
         csrfTokenRequestHandler.setCsrfRequestAttributeName(null);
         return httpSecurity
                 .csrf(csrf -> csrf.csrfTokenRepository(csrfTokenRepository).csrfTokenRequestHandler(csrfTokenRequestHandler))
+                .addFilterBefore(rateLimitAuthenticationFilter, CsrfFilter.class)
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers(
-                                "/.well-known/jwks.json",
-                                "/api/v1/auth/register",
-                                "/api/v1/auth/login",
-                                "/api/v1/auth/csrf",
-                                "/actuator/health",
-                                "/error"
-                        ).permitAll()
+                        .requestMatchers(HttpMethod.GET, "/actuator/error").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/actuator/health").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/.well-known/jwks.json").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/v1/auth/csrf").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/v1/auth/register").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/v1/auth/login").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/v1/auth/refresh").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/v1/auth/logout").permitAll()
                         .anyRequest().authenticated()
                 )
                 .oauth2ResourceServer(oauth2 -> oauth2
-                        .jwt(jwt -> jwt
-                                .decoder(jwtDecoder)
-                                .jwtAuthenticationConverter(
-                                        jwtAuthenticationConverter
-                                )
-                        )
+                        .jwt(jwt -> jwt.decoder(jwtDecoder).jwtAuthenticationConverter(jwtAuthenticationConverter))
                 )
                 .formLogin(AbstractHttpConfigurer::disable)
                 .httpBasic(AbstractHttpConfigurer::disable)

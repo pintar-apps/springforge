@@ -25,6 +25,10 @@ dependencies {
     implementation("org.springframework.security:spring-security-oauth2-jose")
     implementation("org.springframework.boot:spring-boot-starter-oauth2-resource-server")
 
+    implementation("com.bucket4j:bucket4j_jdk17-core:8.23.0")
+    implementation("com.github.ben-manes.caffeine:caffeine:3.3.1")
+    implementation("org.springframework.boot:spring-boot-starter-cache")
+
     implementation("org.flywaydb:flyway-mysql")
 
     compileOnly("org.projectlombok:lombok")
