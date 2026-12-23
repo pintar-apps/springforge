@@ -9,7 +9,6 @@ import jakarta.persistence.Table;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
-import lombok.Setter;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.annotations.UpdateTimestamp;
@@ -19,7 +18,6 @@ import java.time.Instant;
 import java.util.UUID;
 
 @Getter
-@Setter
 @Entity
 @Table(name = "projects")
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
@@ -41,16 +39,23 @@ public class Project {
     @Column(length = 500)
     private String description;
 
+    @SuppressWarnings("unused")
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
+    @SuppressWarnings("unused")
     @UpdateTimestamp
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
 
     public Project(UUID ownerId, String name, String description) {
         this.ownerId = ownerId;
+        this.name = name;
+        this.description = description;
+    }
+
+    public void update(String name, String description) {
         this.name = name;
         this.description = description;
     }
