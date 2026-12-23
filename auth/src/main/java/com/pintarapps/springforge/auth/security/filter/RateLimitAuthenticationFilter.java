@@ -1,6 +1,7 @@
 package com.pintarapps.springforge.auth.security.filter;
 
 import com.github.benmanes.caffeine.cache.Cache;
+import com.pintarapps.springforge.auth.model.response.ApiErrorResponse;
 import io.github.bucket4j.Bandwidth;
 import io.github.bucket4j.Bucket;
 import io.github.bucket4j.ConsumptionProbe;
@@ -83,11 +84,12 @@ public class RateLimitAuthenticationFilter extends OncePerRequestFilter {
         response.setCharacterEncoding(StandardCharsets.UTF_8.name());
         response.setHeader(HttpHeaders.RETRY_AFTER, String.valueOf(retryAfterSeconds));
         response.setHeader(HttpHeaders.CACHE_CONTROL, "no-store");
-        Map<String, Object> responseBody = Map.of(
-                "status", HttpStatus.TOO_MANY_REQUESTS.value(),
-                "error", "TOO_MANY_REQUESTS",
-                "message", "Too many login attempts. Try again later."
+        ApiErrorResponse apiErrorResponse = new ApiErrorResponse(
+                HttpStatus.TOO_MANY_REQUESTS.value(),
+                "TOO_MANY_REQUESTS",
+                "Too many login attempts. Try again later.",
+                Map.of()
         );
-        objectMapper.writeValue(response.getWriter(), responseBody);
+        objectMapper.writeValue(response.getWriter(), apiErrorResponse);
     }
 }

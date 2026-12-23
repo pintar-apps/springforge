@@ -1,5 +1,6 @@
 package com.pintarapps.springforge.auth.exception;
 
+import com.pintarapps.springforge.auth.model.response.ApiErrorResponse;
 import org.jspecify.annotations.NonNull;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -16,44 +17,40 @@ import java.util.stream.Collectors;
 public class GlobalExceptionHandler {
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
-    public ResponseEntity<Map<String, Object>> handleValidationException(@NonNull MethodArgumentNotValidException exception) {
+    public ResponseEntity<ApiErrorResponse> handleValidationException(@NonNull MethodArgumentNotValidException exception) {
         Map<String, String> fieldErrors = exception.getBindingResult().getFieldErrors().stream().collect(Collectors.toMap(
                 FieldError::getField,
                 error -> error.getDefaultMessage() != null ? error.getDefaultMessage() : "Invalid value.",
                 (existing, replacement) -> existing
         ));
 
-        Map<String, Object> response = Map.of(
-                "status", HttpStatus.BAD_REQUEST.value(),
-                "error", "VALIDATION_ERROR",
-                "message", "Request validation failed.",
-                "fieldErrors", fieldErrors
+        ApiErrorResponse apiErrorResponse = new ApiErrorResponse(
+                HttpStatus.BAD_REQUEST.value(),
+                "VALIDATION_ERROR",
+                "Request validation failed.",
+                fieldErrors
         );
-        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(response);
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(apiErrorResponse);
     }
 
     @ExceptionHandler(ResponseStatusException.class)
-    public ResponseEntity<Map<String, Object>> handleResponseStatusException(@NonNull ResponseStatusException exception) {
+    public ResponseEntity<ApiErrorResponse> handleResponseStatusException(@NonNull ResponseStatusException exception) {
         HttpStatus status = HttpStatus.resolve(exception.getStatusCode().value());
         String error = status != null ? status.name() : "HTTP_ERROR";
         String message = exception.getReason() != null ? exception.getReason() : "Request could not be completed.";
-        Map<String, Object> response = Map.of(
-                "status", exception.getStatusCode().value(),
-                "error", error,
-                "message", message,
-                "fieldErrors", Map.of()
-        );
-        return ResponseEntity.status(exception.getStatusCode()).body(response);
+
+        ApiErrorResponse apiErrorResponse = new ApiErrorResponse(exception.getStatusCode().value(), error, message, Map.of());
+        return ResponseEntity.status(exception.getStatusCode()).body(apiErrorResponse);
     }
 
     @ExceptionHandler(Exception.class)
-    public ResponseEntity<Map<String, Object>> handleUnexpectedException(@NonNull Exception exception) {
-        Map<String, Object> response = Map.of(
-                "status", HttpStatus.INTERNAL_SERVER_ERROR.value(),
-                "error", "INTERNAL_SERVER_ERROR",
-                "message", "An unexpected error occurred.",
-                "fieldErrors", Map.of()
+    public ResponseEntity<ApiErrorResponse> handleUnexpectedException(@NonNull Exception exception) {
+        ApiErrorResponse apiErrorResponse = new ApiErrorResponse(
+                HttpStatus.INTERNAL_SERVER_ERROR.value(),
+                "INTERNAL_SERVER_ERROR",
+                "An unexpected error occurred.",
+                Map.of()
         );
-        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(response);
+        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(apiErrorResponse);
     }
 }
