@@ -7,24 +7,24 @@ import com.nimbusds.jose.crypto.RSASSASigner;
 import com.nimbusds.jose.jwk.RSAKey;
 import com.nimbusds.jwt.JWTClaimsSet;
 import com.nimbusds.jwt.SignedJWT;
-import org.junit.jupiter.api.BeforeAll;
+import com.pintarapps.springforge.auth.security.generator.RsaKeyInitializer;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 
-import java.security.KeyPairGenerator;
-import java.security.interfaces.RSAPublicKey;
 import java.time.Instant;
 import java.util.Date;
 import java.util.List;
 import java.util.UUID;
 
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -33,15 +33,14 @@ class SecurityConfigTest {
     @Autowired
     private MockMvc mockMvc;
 
-    private static RSAKey signingKey;
+    @Autowired
+    private RsaKeyInitializer rsaKeyInitializer;
 
-    private static final String ISSUER = "springforge-auth";
-    private static final String AUDIENCE = "springforge-api";
+    @Value("${security.jwt.issuer}")
+    private String issuer;
 
-    @BeforeAll
-    static void setUpKeys() throws Exception {
-        signingKey = new RSAKeyGeneratorHelper().generate();
-    }
+    @Value("${security.jwt.audience}")
+    private String audience;
 
     @Test
     @DisplayName("Allows access to public CSRF endpoint without JWT")
@@ -71,7 +70,7 @@ class SecurityConfigTest {
     @Test
     @DisplayName("Rejects expired JWT")
     void security_shouldRejectExpiredJwt() throws Exception {
-        String token = generateToken(ISSUER, Instant.now().minusSeconds(600));
+        String token = generateToken(issuer, Instant.now().minusSeconds(600));
         mockMvc.perform(get("/api/v1/auth/protected-test").header("Authorization", "Bearer " + token)).andExpect(status().isUnauthorized());
     }
 
@@ -81,12 +80,14 @@ class SecurityConfigTest {
         mockMvc.perform(post("/api/v1/auth/logout").contentType(MediaType.APPLICATION_JSON)).andExpect(status().isForbidden());
     }
 
-    private String generateToken(String issuer, Instant expiration) throws Exception {
+    private String generateToken(String tokenIssuer, Instant expiration) throws Exception {
         Instant now = Instant.now();
+
+        RSAKey signingKey = rsaKeyInitializer.getRsaKey();
         JWTClaimsSet claims = new JWTClaimsSet.Builder()
-                .issuer(issuer)
+                .issuer(tokenIssuer)
                 .subject(UUID.randomUUID().toString())
-                .audience(AUDIENCE)
+                .audience(audience)
                 .issueTime(Date.from(now))
                 .expirationTime(Date.from(expiration))
                 .claim("username", "testuser")
@@ -94,23 +95,10 @@ class SecurityConfigTest {
                 .claim("roles", List.of("USER"))
                 .build();
 
-        SignedJWT signedJWT = new SignedJWT(new JWSHeader.Builder(JWSAlgorithm.RS256).keyID(signingKey.getKeyID()).type(JOSEObjectType.JWT).build(), claims);
+        JWSHeader header = new JWSHeader.Builder(JWSAlgorithm.RS256).keyID(rsaKeyInitializer.getActiveKid()).type(JOSEObjectType.JWT).build();
+        SignedJWT signedJWT = new SignedJWT(header, claims);
         signedJWT.sign(new RSASSASigner(signingKey));
+
         return signedJWT.serialize();
-    }
-
-    static class RSAKeyGeneratorHelper {
-
-        RSAKey generate() throws Exception {
-            KeyPairGenerator generator = KeyPairGenerator.getInstance("RSA");
-            generator.initialize(2048);
-
-            var keyPair = generator.generateKeyPair();
-            return new RSAKey.Builder((RSAPublicKey) keyPair.getPublic())
-                    .privateKey((java.security.interfaces.RSAPrivateKey) keyPair.getPrivate())
-                    .keyID("test-signing-key")
-                    .algorithm(JWSAlgorithm.RS256)
-                    .build();
-        }
     }
 }

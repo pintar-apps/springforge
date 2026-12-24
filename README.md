@@ -60,6 +60,9 @@ cd springforge
 Execute the following SQL commands in MariaDB/MySQL
 
 ```sql
+-- =========================================
+-- DATABASES
+-- =========================================
 CREATE DATABASE springforge_auth
     CHARACTER SET utf8mb4
     COLLATE utf8mb4_unicode_ci;
@@ -68,21 +71,54 @@ CREATE DATABASE springforge_core
     CHARACTER SET utf8mb4
     COLLATE utf8mb4_unicode_ci;
 
--- Auth database user
- -- Password: password
-GRANT USAGE ON *.* TO `springforge_auth`@`localhost`
-    IDENTIFIED BY PASSWORD '*2470C0C06DEE42FD1618BB99005ADCA2EC9D1E19';
+-- =========================================
+-- AUTH RUNTIME USER
+-- =========================================
+CREATE USER 'springforge_auth'@'%'
+IDENTIFIED BY 'password';
 
-GRANT SELECT, INSERT, UPDATE, DELETE, CREATE, DROP, INDEX, ALTER
-    ON `springforge_auth`.* TO `springforge_auth`@`localhost`;
+GRANT SELECT, INSERT, UPDATE, DELETE
+ON springforge_auth.*
+TO 'springforge_auth'@'%';
 
--- Core database user
- -- Password: password
-GRANT USAGE ON *.* TO `springforge_core`@`localhost`
-    IDENTIFIED BY PASSWORD '*2470C0C06DEE42FD1618BB99005ADCA2EC9D1E19';
+-- =========================================
+-- AUTH MIGRATION USER
+-- =========================================
+CREATE USER 'springforge_auth_migration'@'%'
+IDENTIFIED BY 'password';
 
-GRANT SELECT, INSERT, UPDATE, DELETE, CREATE, DROP, INDEX, ALTER
-    ON `springforge_core`.* TO `springforge_core`@`localhost`;
+GRANT SELECT, INSERT, UPDATE, DELETE, CREATE, ALTER, DROP, INDEX
+ON springforge_auth.*
+TO 'springforge_auth_migration'@'%';
+
+-- =========================================
+-- CORE RUNTIME USER
+-- =========================================
+CREATE USER 'springforge_core'@'%'
+IDENTIFIED BY 'password';
+
+GRANT SELECT, INSERT, UPDATE, DELETE
+ON springforge_core.*
+TO 'springforge_core'@'%';
+
+-- =========================================
+-- CORE MIGRATION USER
+-- =========================================
+CREATE USER 'springforge_core_migration'@'%'
+IDENTIFIED BY 'password';
+
+GRANT SELECT, INSERT, UPDATE, DELETE, CREATE, ALTER, DROP, INDEX
+ON springforge_core.*
+TO 'springforge_core_migration'@'%';
+
+-- =========================================
+-- VERIFY PRIVILEGES
+-- =========================================
+SHOW GRANTS FOR 'springforge_auth'@'%';
+SHOW GRANTS FOR 'springforge_auth_migration'@'%';
+
+SHOW GRANTS FOR 'springforge_core'@'%';
+SHOW GRANTS FOR 'springforge_core_migration'@'%';
 
 FLUSH PRIVILEGES;
 ```

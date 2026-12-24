@@ -16,6 +16,9 @@ spring:
 
   flyway:
     enabled: true
+    url: jdbc:mariadb://localhost:3306/springforge_core
+    user: springforge_core_migration
+    password: password
 
 security:
   jwt:
