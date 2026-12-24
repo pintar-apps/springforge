@@ -342,6 +342,28 @@ class LoginServiceTest {
         verifyNoInteractions(refreshTokenRepository);
     }
 
+    @Test
+    @DisplayName("Revokes entire token family when absolute expiration is reached")
+    void refresh_shouldRevokeEntireFamilyWhenAbsoluteExpirationIsReached() {
+        String rawToken = "absolute-expired-refresh-token";
+        UUID familyId = UUID.randomUUID();
+
+        Instant expiredAbsoluteExpiration = Instant.now().minusSeconds(3600);
+        RefreshToken expiredToken = createRefreshToken(hash(rawToken), familyId, expiredAbsoluteExpiration, expiredAbsoluteExpiration);
+        RefreshToken anotherToken = createRefreshToken("another-token-hash", familyId, expiredAbsoluteExpiration, expiredAbsoluteExpiration);
+
+        when(refreshTokenRepository.findByTokenHash(hash(rawToken))).thenReturn(Optional.of(expiredToken));
+        when(refreshTokenRepository.findAllByFamilyId(familyId)).thenReturn(List.of(expiredToken, anotherToken));
+
+        assertThatThrownBy(() -> loginService.refresh(rawToken)).isInstanceOf(ResponseStatusException.class).hasMessageContaining("401 UNAUTHORIZED");
+
+        assertThat(expiredToken.isRevoked()).isTrue();
+        assertThat(anotherToken.isRevoked()).isTrue();
+
+        verify(refreshTokenRepository).findAllByFamilyId(familyId);
+        verify(refreshTokenRepository, never()).save(any(RefreshToken.class));
+    }
+
     @Contract(value = "_, _, _, _ -> new", pure = true)
     private @NonNull RefreshToken createRefreshToken(String tokenHash, UUID familyId, Instant expiresAt, Instant absoluteExpiresAt) {
         return new RefreshToken(user, tokenHash, familyId, expiresAt, absoluteExpiresAt);

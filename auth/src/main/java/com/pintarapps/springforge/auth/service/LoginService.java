@@ -95,13 +95,18 @@ public class LoginService {
             throw invalidRefreshToken();
         }
 
+        if (currentToken.isAbsoluteExpired()) {
+            revokeTokenFamily(currentToken.getFamilyId());
+            throw invalidRefreshToken();
+        }
+
         if (currentToken.isExpired()) {
             currentToken.revoke();
             throw invalidRefreshToken();
         }
 
         User user = currentToken.getUser();
-        if (!user.isEnabled() || currentToken.isAbsoluteExpired()) {
+        if (!user.isEnabled()) {
             revokeTokenFamily(currentToken.getFamilyId());
             throw invalidRefreshToken();
         }
