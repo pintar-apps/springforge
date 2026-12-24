@@ -31,18 +31,17 @@ class GlobalExceptionHandlerTest {
     @Test
     @DisplayName("Returns 400 when request validation fails")
     void returnsBadRequestWhenValidationFails() throws Exception {
-        mockMvc.perform(post("/test/validation").contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {
-                                    "name": ""
-                                }
-                                """))
+        mockMvc.perform(post("/test/validation").contentType(MediaType.APPLICATION_JSON).content("""
+                            {
+                                "name": ""
+                            }
+                            """))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.status").value(400))
-                .andExpect(jsonPath("$.error").value("Bad Request"))
-                .andExpect(jsonPath("$.message").value("Validation failed."))
+                .andExpect(jsonPath("$.error").value("VALIDATION_ERROR"))
+                .andExpect(jsonPath("$.message").value("Request validation failed."))
                 .andExpect(jsonPath("$.fieldErrors.name").exists())
-                .andExpect(jsonPath("$.timestamp").exists());
+                .andExpect(jsonPath("$.timestamp").doesNotExist());
     }
 
     @Test
@@ -51,10 +50,10 @@ class GlobalExceptionHandlerTest {
         mockMvc.perform(post("/test/not-found"))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.status").value(404))
-                .andExpect(jsonPath("$.error").value("Not Found"))
+                .andExpect(jsonPath("$.error").value("NOT_FOUND"))
                 .andExpect(jsonPath("$.message").value("Resource not found."))
                 .andExpect(jsonPath("$.fieldErrors").isEmpty())
-                .andExpect(jsonPath("$.timestamp").exists());
+                .andExpect(jsonPath("$.timestamp").doesNotExist());
     }
 
     @Test
@@ -63,13 +62,11 @@ class GlobalExceptionHandlerTest {
         mockMvc.perform(post("/test/internal-error"))
                 .andExpect(status().isInternalServerError())
                 .andExpect(jsonPath("$.status").value(500))
-                .andExpect(jsonPath("$.error").value("Internal Server Error"))
-                .andExpect(jsonPath("$.message")
-                        .value("An unexpected error occurred."))
-                .andExpect(jsonPath("$.message")
-                        .value(Matchers.not(Matchers.containsString("Sensitive"))))
+                .andExpect(jsonPath("$.error").value("INTERNAL_SERVER_ERROR"))
+                .andExpect(jsonPath("$.message").value("An unexpected error occurred."))
+                .andExpect(jsonPath("$.message").value(Matchers.not(Matchers.containsString("Sensitive"))))
                 .andExpect(jsonPath("$.fieldErrors").isEmpty())
-                .andExpect(jsonPath("$.timestamp").exists());
+                .andExpect(jsonPath("$.timestamp").doesNotExist());
     }
 
     @RestController

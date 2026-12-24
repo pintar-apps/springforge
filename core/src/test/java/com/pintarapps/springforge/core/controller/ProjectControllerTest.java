@@ -3,7 +3,9 @@ package com.pintarapps.springforge.core.controller;
 import com.pintarapps.springforge.core.model.request.CreateProjectRequest;
 import com.pintarapps.springforge.core.model.request.UpdateProjectRequest;
 import com.pintarapps.springforge.core.model.response.ProjectResponse;
-import com.pintarapps.springforge.core.security.SecurityConfig;
+import com.pintarapps.springforge.core.security.config.SecurityConfig;
+import com.pintarapps.springforge.core.security.handler.JsonAccessDeniedHandler;
+import com.pintarapps.springforge.core.security.handler.JsonAuthenticationEntryPoint;
 import com.pintarapps.springforge.core.service.ProjectService;
 import org.jetbrains.annotations.Contract;
 import org.jspecify.annotations.NonNull;
@@ -29,7 +31,11 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @WebMvcTest(ProjectController.class)
-@Import(SecurityConfig.class)
+@Import({
+        SecurityConfig.class,
+        JsonAuthenticationEntryPoint.class,
+        JsonAccessDeniedHandler.class
+})
 class ProjectControllerTest {
 
     private static final String BASE_URL = "/api/v1/core/projects";
@@ -136,8 +142,9 @@ class ProjectControllerTest {
                                 """))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.status").value(400))
-                .andExpect(jsonPath("$.message").value("Validation failed."))
-                .andExpect(jsonPath("$.fieldErrors.name").exists());
+                .andExpect(jsonPath("$.error").value("VALIDATION_ERROR"))
+                .andExpect(jsonPath("$.message").value("Request validation failed."))
+                .andExpect(jsonPath("$.fieldErrors.name").value("must not be blank"));
 
         verifyNoInteractions(projectService);
     }

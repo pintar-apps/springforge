@@ -1,6 +1,8 @@
 package com.pintarapps.springforge.core.controller;
 
-import com.pintarapps.springforge.core.security.SecurityConfig;
+import com.pintarapps.springforge.core.security.config.SecurityConfig;
+import com.pintarapps.springforge.core.security.handler.JsonAccessDeniedHandler;
+import com.pintarapps.springforge.core.security.handler.JsonAuthenticationEntryPoint;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -21,7 +23,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
                 "security.jwt.jwk-set-uri=http://localhost:8082/.well-known/jwks.json"
         }
 )
-@Import(SecurityConfig.class)
+@Import({
+        SecurityConfig.class,
+        JsonAuthenticationEntryPoint.class,
+        JsonAccessDeniedHandler.class
+})
 class CoreControllerTest {
 
     private static final String BASE_URL = "/api/v1/core/me";
