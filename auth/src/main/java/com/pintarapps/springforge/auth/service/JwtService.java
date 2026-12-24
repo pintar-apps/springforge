@@ -1,4 +1,4 @@
-package com.pintarapps.springforge.auth.security;
+package com.pintarapps.springforge.auth.service;
 
 import com.pintarapps.springforge.auth.entity.Role;
 import com.pintarapps.springforge.auth.entity.User;
@@ -11,6 +11,7 @@ import org.springframework.security.oauth2.jwt.*;
 import org.springframework.stereotype.Service;
 
 import java.time.Instant;
+import java.util.List;
 
 @Service
 public class JwtService {
@@ -18,16 +19,22 @@ public class JwtService {
     private final JwtEncoder jwtEncoder;
     private final RsaKeyInitializer rsaKeyInitializer;
     private final String issuer;
+    private final String audience;
 
     @Getter
     private final long accessTokenExpiration;
 
-    public JwtService(JwtEncoder jwtEncoder, RsaKeyInitializer rsaKeyInitializer,
-            @Value("${security.jwt.issuer}") String issuer, @Value("${security.jwt.access-token-expiration}") long accessTokenExpiration
+    public JwtService(
+            JwtEncoder jwtEncoder,
+            RsaKeyInitializer rsaKeyInitializer,
+            @Value("${security.jwt.issuer}") String issuer,
+            @Value("${security.jwt.audience}") String audience,
+            @Value("${security.jwt.access-token-expiration}") long accessTokenExpiration
     ) {
         this.jwtEncoder = jwtEncoder;
         this.rsaKeyInitializer = rsaKeyInitializer;
         this.issuer = issuer;
+        this.audience = audience;
         this.accessTokenExpiration = accessTokenExpiration;
     }
 
@@ -38,6 +45,7 @@ public class JwtService {
         JwtClaimsSet claims = JwtClaimsSet.builder()
                 .issuer(issuer)
                 .subject(user.getId().toString())
+                .audience(List.of(audience))
                 .issuedAt(now)
                 .expiresAt(expiresAt)
                 .claim("username", user.getUsername())

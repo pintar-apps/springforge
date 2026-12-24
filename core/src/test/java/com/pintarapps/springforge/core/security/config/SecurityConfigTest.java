@@ -1,4 +1,4 @@
-package com.pintarapps.springforge.core.security;
+package com.pintarapps.springforge.core.security.config;
 
 import com.sun.net.httpserver.HttpServer;
 import org.jspecify.annotations.NonNull;

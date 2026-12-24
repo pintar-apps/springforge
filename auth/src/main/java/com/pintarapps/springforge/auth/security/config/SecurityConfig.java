@@ -1,6 +1,6 @@
 package com.pintarapps.springforge.auth.security.config;
 
-import com.pintarapps.springforge.auth.security.JwtAuthenticationConverter;
+import com.pintarapps.springforge.auth.security.converter.JwtAuthenticationConverter;
 import com.pintarapps.springforge.auth.security.filter.RateLimitFilter;
 import com.pintarapps.springforge.auth.security.generator.JwkSource;
 import com.pintarapps.springforge.auth.security.generator.RsaKeyInitializer;
@@ -66,8 +66,7 @@ public class SecurityConfig {
                         .accessDeniedHandler(accessDeniedHandler)
                 )
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers(HttpMethod.GET, "/error").permitAll()
-                        .requestMatchers(HttpMethod.GET, "/actuator/error").permitAll()
+                        .requestMatchers("/error").permitAll()
                         .requestMatchers(HttpMethod.GET, "/actuator/health").permitAll()
                         .requestMatchers(HttpMethod.GET, "/.well-known/jwks.json").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/auth/csrf").permitAll()

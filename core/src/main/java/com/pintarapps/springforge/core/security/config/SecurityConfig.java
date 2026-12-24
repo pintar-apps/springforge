@@ -2,6 +2,7 @@ package com.pintarapps.springforge.core.security.config;
 
 import com.pintarapps.springforge.core.security.handler.JsonAccessDeniedHandler;
 import com.pintarapps.springforge.core.security.handler.JsonAuthenticationEntryPoint;
+import com.pintarapps.springforge.core.security.validator.JwtAudienceValidator;
 import org.jspecify.annotations.NonNull;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
@@ -25,6 +26,9 @@ public class SecurityConfig {
     @Value("${security.jwt.issuer}")
     private String issuer;
 
+    @Value("${security.jwt.audience}")
+    private String audience;
+
     private final JsonAuthenticationEntryPoint authenticationEntryPoint;
     private final JsonAccessDeniedHandler accessDeniedHandler;
 
@@ -43,8 +47,7 @@ public class SecurityConfig {
                         .accessDeniedHandler(accessDeniedHandler)
                 )
                 .authorizeHttpRequests(authorize -> authorize
-                        .requestMatchers(HttpMethod.GET, "/error").permitAll()
-                        .requestMatchers(HttpMethod.GET, "/actuator/error").permitAll()
+                        .requestMatchers("/error").permitAll()
                         .requestMatchers(HttpMethod.GET, "/actuator/health").permitAll()
                         .anyRequest().authenticated()
                 )
@@ -58,10 +61,11 @@ public class SecurityConfig {
                 .build();
     }
 
+
     @Bean
     public JwtDecoder jwtDecoder() {
         NimbusJwtDecoder decoder = NimbusJwtDecoder.withJwkSetUri(jwkSetUri).build();
-        decoder.setJwtValidator(new DelegatingOAuth2TokenValidator<>(JwtValidators.createDefaultWithIssuer(issuer)));
+        decoder.setJwtValidator(new DelegatingOAuth2TokenValidator<>(JwtValidators.createDefaultWithIssuer(issuer), new JwtAudienceValidator(audience)));
         return decoder;
     }
 }

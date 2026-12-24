@@ -19,7 +19,8 @@ spring:
 
 security:
   jwt:
-    issuer: springforge-auth
+    issuer: http://localhost:8082
+    audience: springforge-core
     jwk-set-uri: http://localhost:8082/.well-known/jwks.json
 
 management:

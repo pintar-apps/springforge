@@ -1,4 +1,4 @@
-package com.pintarapps.springforge.auth.security;
+package com.pintarapps.springforge.auth.security.converter;
 
 import org.jetbrains.annotations.Contract;
 import org.jspecify.annotations.NonNull;

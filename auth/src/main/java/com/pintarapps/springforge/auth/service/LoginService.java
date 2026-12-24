@@ -9,7 +9,6 @@ import com.pintarapps.springforge.auth.model.response.UserResponse;
 import com.pintarapps.springforge.auth.model.result.LoginResult;
 import com.pintarapps.springforge.auth.repository.RefreshTokenRepository;
 import com.pintarapps.springforge.auth.repository.UserRepository;
-import com.pintarapps.springforge.auth.security.JwtService;
 import org.jspecify.annotations.NonNull;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;

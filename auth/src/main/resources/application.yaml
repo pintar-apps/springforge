@@ -22,8 +22,9 @@ spring:
 
 security:
   jwt:
-    issuer: springforge-auth
     key-id: springforge-auth
+    issuer: http://localhost:8082
+    audience: springforge-core
     access-token-expiration: 600
     key-directory: ./data/keys
 
