@@ -356,7 +356,7 @@ Request body: None.
 
 Response: `204 No Content`.
 
-> **Note:** Users can only access and manage projects they own. Refresh and logout currently require a valid Bearer access token, the refresh cookie, and CSRF protection
+> **Note:** Users can only access and manage projects they own. Refresh and logout require a refresh cookie and CSRF protection
 ## Building and Testing
 
 Build the entire project:

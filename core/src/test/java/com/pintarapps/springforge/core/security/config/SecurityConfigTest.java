@@ -28,6 +28,7 @@ import java.security.interfaces.RSAPrivateKey;
 import java.security.interfaces.RSAPublicKey;
 import java.time.Instant;
 import java.util.Date;
+import java.util.List;
 import java.util.UUID;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -35,6 +36,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @SpringBootTest(properties = {
         "security.jwt.issuer=springforge-auth",
+        "security.jwt.audience=springforge-api",
         "security.jwt.jwk-set-uri=http://localhost:18089/.well-known/jwks.json"
 })
 @AutoConfigureMockMvc
@@ -124,15 +126,15 @@ class SecurityConfigTest {
 
     private static String generateToken(@NonNull RSAKey signingKey, String issuer, Instant expiration) throws Exception {
         Instant now = Instant.now();
-
         JWTClaimsSet claims = new JWTClaimsSet.Builder()
                 .issuer(issuer)
                 .subject(UUID.randomUUID().toString())
+                .audience("springforge-api")
                 .issueTime(Date.from(now))
                 .expirationTime(Date.from(expiration))
                 .claim("username", "security-test")
                 .claim("email", "security-test@example.com")
-                .claim("roles", java.util.List.of("USER"))
+                .claim("roles", List.of("USER"))
                 .build();
 
         SignedJWT signedJWT = new SignedJWT(new JWSHeader.Builder(JWSAlgorithm.RS256).keyID(signingKey.getKeyID()).build(), claims);

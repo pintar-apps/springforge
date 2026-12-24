@@ -1,7 +1,6 @@
 package com.pintarapps.springforge.core.integration;
 
 import org.jspecify.annotations.NonNull;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -15,11 +14,17 @@ import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
+import java.util.List;
+
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-@SpringBootTest
+@SpringBootTest(properties = {
+        "security.jwt.issuer=springforge-auth",
+        "security.jwt.audience=springforge-api",
+        "security.jwt.jwk-set-uri=http://localhost:18089/.well-known/jwks.json"
+})
 @AutoConfigureMockMvc
 @Transactional
 class ProjectIntegrationTest {
@@ -33,11 +38,6 @@ class ProjectIntegrationTest {
 
     @Autowired
     private ObjectMapper objectMapper;
-
-    @BeforeEach
-    void setUp() throws Exception {
-        mockMvc.perform(get(BASE_URL).with(asUser(OWNER_A)));
-    }
 
     @Test
     @DisplayName("Complete project lifecycle works through the application")
@@ -133,7 +133,7 @@ class ProjectIntegrationTest {
         return jwt().jwt(jwt -> jwt.subject(userId)
                 .claim("username", "integration-user")
                 .claim("email", "integration@example.com")
-                .claim("roles", java.util.List.of("USER"))
+                .claim("roles", List.of("USER"))
         );
     }
 }
