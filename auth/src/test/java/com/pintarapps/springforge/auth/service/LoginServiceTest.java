@@ -7,17 +7,22 @@ import com.pintarapps.springforge.auth.model.request.LoginRequest;
 import com.pintarapps.springforge.auth.model.result.LoginResult;
 import com.pintarapps.springforge.auth.repository.RefreshTokenRepository;
 import com.pintarapps.springforge.auth.repository.UserRepository;
+import org.jetbrains.annotations.Contract;
+import org.jspecify.annotations.NonNull;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.HexFormat;
 import java.util.List;
@@ -27,10 +32,14 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
 class LoginServiceTest {
+
+    private static final long REFRESH_EXPIRATION_DAYS = 7;
+    private static final long ABSOLUTE_EXPIRATION_DAYS = 30;
 
     @Mock
     private UserRepository userRepository;
@@ -50,7 +59,11 @@ class LoginServiceTest {
 
     @BeforeEach
     void setUp() {
-        loginService = new LoginService(userRepository, refreshTokenRepository, passwordEncoder, jwtService, 7L);
+        loginService = new LoginService(userRepository, refreshTokenRepository, passwordEncoder, jwtService);
+
+        ReflectionTestUtils.setField(loginService, "refreshTokenExpirationDays", REFRESH_EXPIRATION_DAYS);
+        ReflectionTestUtils.setField(loginService, "absoluteExpirationDays", ABSOLUTE_EXPIRATION_DAYS);
+
         user = new User("testuser", "test@example.com", "encoded-password", new Role("USER"));
         user.setId(UUID.randomUUID());
         request = new LoginRequest("testuser", "StrongPassword123!");
@@ -71,7 +84,17 @@ class LoginServiceTest {
         assertThat(result.response().tokenType()).isEqualTo("Bearer");
         assertThat(result.refreshToken()).isNotBlank();
 
-        verify(refreshTokenRepository).save(any(RefreshToken.class));
+        ArgumentCaptor<RefreshToken> captor = ArgumentCaptor.forClass(RefreshToken.class);
+
+        verify(refreshTokenRepository).save(captor.capture());
+
+        RefreshToken savedToken = captor.getValue();
+
+        assertThat(savedToken.getExpiresAt()).isNotNull();
+        assertThat(savedToken.getAbsoluteExpiresAt()).isNotNull();
+        assertThat(savedToken.getAbsoluteExpiresAt()).isAfter(savedToken.getExpiresAt());
+        assertThat(Duration.between(savedToken.getExpiresAt(), savedToken.getAbsoluteExpiresAt())).isEqualTo(Duration.ofDays(23));
+
         verify(jwtService).generateAccessToken(user);
     }
 
@@ -126,7 +149,16 @@ class LoginServiceTest {
         String rawToken = "existing-refresh-token";
         String tokenHash = hash(rawToken);
 
-        RefreshToken currentToken = new RefreshToken(user, tokenHash, UUID.randomUUID(), Instant.now().plusSeconds(3600));
+        UUID familyId = UUID.randomUUID();
+
+        Instant absoluteExpiresAt = Instant.now().plus(Duration.ofDays(ABSOLUTE_EXPIRATION_DAYS));
+
+        RefreshToken currentToken = createRefreshToken(
+                tokenHash,
+                familyId,
+                Instant.now().plus(Duration.ofDays(REFRESH_EXPIRATION_DAYS)),
+                absoluteExpiresAt
+        );
 
         when(refreshTokenRepository.findByTokenHash(tokenHash)).thenReturn(Optional.of(currentToken));
         when(jwtService.generateAccessToken(user)).thenReturn("new-access-token");
@@ -140,7 +172,15 @@ class LoginServiceTest {
         assertThat(result.refreshToken()).isNotEqualTo(rawToken);
         assertThat(currentToken.isRevoked()).isTrue();
 
-        verify(refreshTokenRepository).save(any(RefreshToken.class));
+        ArgumentCaptor<RefreshToken> captor = ArgumentCaptor.forClass(RefreshToken.class);
+
+        verify(refreshTokenRepository).save(captor.capture());
+
+        RefreshToken newToken = captor.getValue();
+
+        assertThat(newToken.getFamilyId()).isEqualTo(familyId);
+        assertThat(newToken.getAbsoluteExpiresAt()).isEqualTo(absoluteExpiresAt);
+        assertThat(newToken.isRevoked()).isFalse();
     }
 
     @Test
@@ -149,13 +189,51 @@ class LoginServiceTest {
         String rawToken = "expired-refresh-token";
         String tokenHash = hash(rawToken);
 
-        RefreshToken expiredToken = new RefreshToken(user, tokenHash, UUID.randomUUID(), Instant.now().minusSeconds(3600));
+        RefreshToken expiredToken = createRefreshToken(
+                tokenHash,
+                UUID.randomUUID(),
+                Instant.now().minusSeconds(3600),
+                Instant.now().plus(Duration.ofDays(ABSOLUTE_EXPIRATION_DAYS))
+        );
 
         when(refreshTokenRepository.findByTokenHash(tokenHash)).thenReturn(Optional.of(expiredToken));
 
         assertThatThrownBy(() -> loginService.refresh(rawToken)).isInstanceOf(ResponseStatusException.class).hasMessageContaining("401 UNAUTHORIZED");
-
         assertThat(expiredToken.isRevoked()).isTrue();
+
+        verify(refreshTokenRepository, never()).save(any(RefreshToken.class));
+    }
+
+    @Test
+    @DisplayName("Rejects refresh when absolute expiration has passed")
+    void refresh_shouldRejectAbsoluteExpiredToken() {
+        String rawToken = "absolute-expired-token";
+        String tokenHash = hash(rawToken);
+
+        UUID familyId = UUID.randomUUID();
+
+        RefreshToken expiredToken = createRefreshToken(
+                tokenHash,
+                familyId,
+                Instant.now().plus(Duration.ofDays(REFRESH_EXPIRATION_DAYS)),
+                Instant.now().minusSeconds(3600)
+        );
+
+        RefreshToken anotherToken = createRefreshToken(
+                "another-hash",
+                familyId,
+                Instant.now().plus(Duration.ofDays(REFRESH_EXPIRATION_DAYS)),
+                Instant.now().minusSeconds(3600)
+        );
+
+        when(refreshTokenRepository.findByTokenHash(tokenHash)).thenReturn(Optional.of(expiredToken));
+        when(refreshTokenRepository.findAllByFamilyId(familyId)).thenReturn(List.of(expiredToken, anotherToken));
+
+        assertThatThrownBy(() -> loginService.refresh(rawToken)).isInstanceOf(ResponseStatusException.class).hasMessageContaining("401 UNAUTHORIZED");
+        assertThat(expiredToken.isRevoked()).isTrue();
+        assertThat(anotherToken.isRevoked()).isTrue();
+
+        verify(refreshTokenRepository).findAllByFamilyId(familyId);
         verify(refreshTokenRepository, never()).save(any(RefreshToken.class));
     }
 
@@ -165,16 +243,27 @@ class LoginServiceTest {
         String rawToken = "reused-refresh-token";
         UUID familyId = UUID.randomUUID();
 
-        RefreshToken revokedToken = new RefreshToken(user, hash(rawToken), familyId, Instant.now().plusSeconds(3600));
+        RefreshToken revokedToken = createRefreshToken(
+                hash(rawToken),
+                familyId,
+                Instant.now().plusSeconds(3600),
+                Instant.now().plus(Duration.ofDays(ABSOLUTE_EXPIRATION_DAYS))
+        );
 
         revokedToken.revoke();
 
-        RefreshToken anotherToken = new RefreshToken(user, "another-hash", familyId, Instant.now().plusSeconds(3600));
+        RefreshToken anotherToken = createRefreshToken(
+                "another-hash",
+                familyId,
+                Instant.now().plusSeconds(3600),
+                Instant.now().plus(Duration.ofDays(ABSOLUTE_EXPIRATION_DAYS))
+        );
 
         when(refreshTokenRepository.findByTokenHash(hash(rawToken))).thenReturn(Optional.of(revokedToken));
         when(refreshTokenRepository.findAllByFamilyId(familyId)).thenReturn(List.of(revokedToken, anotherToken));
 
         assertThatThrownBy(() -> loginService.refresh(rawToken)).isInstanceOf(ResponseStatusException.class).hasMessageContaining("401 UNAUTHORIZED");
+        assertThat(revokedToken.isRevoked()).isTrue();
         assertThat(anotherToken.isRevoked()).isTrue();
 
         verify(refreshTokenRepository).findAllByFamilyId(familyId);
@@ -198,7 +287,12 @@ class LoginServiceTest {
 
         UUID familyId = UUID.randomUUID();
 
-        RefreshToken token = new RefreshToken(user, hash("valid-refresh-token"), familyId, Instant.now().plusSeconds(3600));
+        RefreshToken token = createRefreshToken(
+                hash("valid-refresh-token"),
+                familyId,
+                Instant.now().plusSeconds(3600),
+                Instant.now().plus(Duration.ofDays(ABSOLUTE_EXPIRATION_DAYS))
+        );
 
         when(refreshTokenRepository.findByTokenHash(hash("valid-refresh-token"))).thenReturn(Optional.of(token));
         when(refreshTokenRepository.findAllByFamilyId(familyId)).thenReturn(List.of(token));
@@ -210,17 +304,34 @@ class LoginServiceTest {
     }
 
     @Test
-    @DisplayName("Revokes refresh token during logout")
-    void logout_shouldRevokeRefreshToken() {
+    @DisplayName("Revokes entire refresh token family during logout")
+    void logout_shouldRevokeRefreshTokenFamily() {
         String rawToken = "logout-refresh-token";
+        UUID familyId = UUID.randomUUID();
 
-        RefreshToken token = new RefreshToken(user, hash(rawToken), UUID.randomUUID(), Instant.now().plusSeconds(3600));
+        RefreshToken token = createRefreshToken(
+                hash(rawToken),
+                familyId,
+                Instant.now().plusSeconds(3600),
+                Instant.now().plus(Duration.ofDays(ABSOLUTE_EXPIRATION_DAYS))
+        );
+
+        RefreshToken anotherToken = createRefreshToken(
+                "another-hash",
+                familyId,
+                Instant.now().plusSeconds(3600),
+                Instant.now().plus(Duration.ofDays(ABSOLUTE_EXPIRATION_DAYS))
+        );
 
         when(refreshTokenRepository.findByTokenHash(hash(rawToken))).thenReturn(Optional.of(token));
+        when(refreshTokenRepository.findAllByFamilyId(familyId)).thenReturn(List.of(token, anotherToken));
 
         loginService.logout(rawToken);
 
         assertThat(token.isRevoked()).isTrue();
+        assertThat(anotherToken.isRevoked()).isTrue();
+
+        verify(refreshTokenRepository).findAllByFamilyId(familyId);
     }
 
     @Test
@@ -229,6 +340,11 @@ class LoginServiceTest {
         loginService.logout(null);
 
         verifyNoInteractions(refreshTokenRepository);
+    }
+
+    @Contract(value = "_, _, _, _ -> new", pure = true)
+    private @NonNull RefreshToken createRefreshToken(String tokenHash, UUID familyId, Instant expiresAt, Instant absoluteExpiresAt) {
+        return new RefreshToken(user, tokenHash, familyId, expiresAt, absoluteExpiresAt);
     }
 
     private String hash(String token) {

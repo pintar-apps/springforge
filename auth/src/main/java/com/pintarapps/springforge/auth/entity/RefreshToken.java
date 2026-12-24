@@ -52,6 +52,9 @@ public class RefreshToken {
     @Column(name = "expires_at", nullable = false)
     private Instant expiresAt;
 
+    @Column(name = "absolute_expires_at", nullable = false)
+    private Instant absoluteExpiresAt;
+
     @Column(name = "revoked_at")
     private Instant revokedAt;
 
@@ -59,11 +62,12 @@ public class RefreshToken {
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
-    public RefreshToken(User user, String tokenHash, UUID familyId, Instant expiresAt) {
+    public RefreshToken(User user, String tokenHash, UUID familyId, Instant expiresAt, Instant absoluteExpiresAt) {
         this.user = user;
         this.tokenHash = tokenHash;
         this.familyId = familyId;
         this.expiresAt = expiresAt;
+        this.absoluteExpiresAt = absoluteExpiresAt;
     }
 
     public boolean isRevoked() {
@@ -74,7 +78,11 @@ public class RefreshToken {
         return !expiresAt.isAfter(Instant.now());
     }
 
+    public boolean isAbsoluteExpired() {
+        return !absoluteExpiresAt.isAfter(Instant.now());
+    }
+
     public void revoke() {
-        this.revokedAt = Instant.now();
+        if (revokedAt == null) this.revokedAt = Instant.now();
     }
 }

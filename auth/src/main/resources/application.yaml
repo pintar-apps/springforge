@@ -33,6 +33,7 @@ security:
 
   refresh-token:
     expiration-days: 7
+    absolute-expiration-days: 30
     cleanup-retention-days: 10
     cookie-name: REFRESH
     cookie-secure: true

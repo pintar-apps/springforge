@@ -21,6 +21,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.Base64;
 import java.util.HexFormat;
@@ -37,20 +38,23 @@ public class LoginService {
     private final RefreshTokenRepository refreshTokenRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
-    private final long refreshTokenExpirationDays;
+
+    @Value("${security.refresh-token.expiration-days}")
+    private long refreshTokenExpirationDays;
+
+    @Value("${security.refresh-token.absolute-expiration-days}")
+    private long absoluteExpirationDays;
 
     public LoginService(
             UserRepository userRepository,
             RefreshTokenRepository refreshTokenRepository,
             PasswordEncoder passwordEncoder,
-            JwtService jwtService,
-            @Value("${security.refresh-token.expiration-days}") long refreshTokenExpirationDays
+            JwtService jwtService
     ) {
         this.userRepository = userRepository;
         this.refreshTokenRepository = refreshTokenRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
-        this.refreshTokenExpirationDays = refreshTokenExpirationDays;
     }
 
     @Transactional
@@ -69,9 +73,12 @@ public class LoginService {
         String refreshTokenHash = hashRefreshToken(rawRefreshToken);
 
         UUID familyId = UUID.randomUUID();
-        Instant expiresAt = Instant.now().plusSeconds(refreshTokenExpirationDays * 24 * 60 * 60);
 
-        refreshTokenRepository.save(new RefreshToken(user, refreshTokenHash, familyId, expiresAt));
+        Instant now = Instant.now();
+        Instant absoluteExpiresAt = now.plus(Duration.ofDays(absoluteExpirationDays));
+        Instant expiresAt = calculateRefreshExpiration(now, absoluteExpiresAt);
+
+        refreshTokenRepository.save(new RefreshToken(user, refreshTokenHash, familyId, expiresAt, absoluteExpiresAt));
 
         AuthResponse authResponse = createAuthResponse(user, accessToken);
         return new LoginResult(authResponse, rawRefreshToken);
@@ -94,7 +101,7 @@ public class LoginService {
         }
 
         User user = currentToken.getUser();
-        if (!user.isEnabled()) {
+        if (!user.isEnabled() || currentToken.isAbsoluteExpired()) {
             revokeTokenFamily(currentToken.getFamilyId());
             throw invalidRefreshToken();
         }
@@ -104,8 +111,10 @@ public class LoginService {
         String newRawRefreshToken = generateRefreshToken();
         String newRefreshTokenHash = hashRefreshToken(newRawRefreshToken);
 
-        Instant expiresAt = Instant.now().plusSeconds(refreshTokenExpirationDays * 24 * 60 * 60);
-        refreshTokenRepository.save(new RefreshToken(user, newRefreshTokenHash, currentToken.getFamilyId(), expiresAt));
+        Instant absoluteExpiresAt = currentToken.getAbsoluteExpiresAt();
+        Instant expiresAt = calculateRefreshExpiration(Instant.now(), absoluteExpiresAt);
+
+        refreshTokenRepository.save(new RefreshToken(user, newRefreshTokenHash, currentToken.getFamilyId(), expiresAt, absoluteExpiresAt));
 
         String accessToken = jwtService.generateAccessToken(user);
         AuthResponse authResponse = createAuthResponse(user, accessToken);
@@ -116,7 +125,12 @@ public class LoginService {
     public void logout(String rawRefreshToken) {
         if (rawRefreshToken == null || rawRefreshToken.isBlank()) return;
         String tokenHash = hashRefreshToken(rawRefreshToken);
-        refreshTokenRepository.findByTokenHash(tokenHash).ifPresent(RefreshToken::revoke);
+        refreshTokenRepository.findByTokenHash(tokenHash).ifPresent(token -> revokeTokenFamily(token.getFamilyId()));
+    }
+
+    private Instant calculateRefreshExpiration(@NonNull Instant now, Instant absoluteExpiresAt) {
+        Instant slidingExpiresAt = now.plus(Duration.ofDays(refreshTokenExpirationDays));
+        return slidingExpiresAt.isBefore(absoluteExpiresAt) ? slidingExpiresAt : absoluteExpiresAt;
     }
 
     private void revokeTokenFamily(UUID familyId) {
