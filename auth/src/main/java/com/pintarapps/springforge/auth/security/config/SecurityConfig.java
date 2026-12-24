@@ -1,7 +1,7 @@
 package com.pintarapps.springforge.auth.security.config;
 
 import com.pintarapps.springforge.auth.security.JwtAuthenticationConverter;
-import com.pintarapps.springforge.auth.security.filter.RateLimitAuthenticationFilter;
+import com.pintarapps.springforge.auth.security.filter.RateLimitFilter;
 import com.pintarapps.springforge.auth.security.generator.JwkSource;
 import com.pintarapps.springforge.auth.security.generator.RsaKeyInitializer;
 import com.pintarapps.springforge.auth.security.handler.JsonAccessDeniedHandler;
@@ -37,18 +37,18 @@ public class SecurityConfig {
     private String issuer;
 
     private final JwtAuthenticationConverter jwtAuthenticationConverter;
-    private final RateLimitAuthenticationFilter rateLimitAuthenticationFilter;
+    private final RateLimitFilter rateLimitFilter;
     private final JsonAuthenticationEntryPoint authenticationEntryPoint;
     private final JsonAccessDeniedHandler accessDeniedHandler;
 
     public SecurityConfig(
             JwtAuthenticationConverter jwtAuthenticationConverter,
-            RateLimitAuthenticationFilter rateLimitAuthenticationFilter,
+            RateLimitFilter rateLimitFilter,
             JsonAuthenticationEntryPoint authenticationEntryPoint,
             JsonAccessDeniedHandler accessDeniedHandler
     ) {
         this.jwtAuthenticationConverter = jwtAuthenticationConverter;
-        this.rateLimitAuthenticationFilter = rateLimitAuthenticationFilter;
+        this.rateLimitFilter = rateLimitFilter;
         this.authenticationEntryPoint = authenticationEntryPoint;
         this.accessDeniedHandler = accessDeniedHandler;
     }
@@ -59,7 +59,7 @@ public class SecurityConfig {
         csrfTokenRequestHandler.setCsrfRequestAttributeName(null);
         return httpSecurity
                 .csrf(csrf -> csrf.csrfTokenRepository(csrfTokenRepository).csrfTokenRequestHandler(csrfTokenRequestHandler))
-                .addFilterBefore(rateLimitAuthenticationFilter, CsrfFilter.class)
+                .addFilterBefore(rateLimitFilter, CsrfFilter.class)
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .exceptionHandling(exception -> exception
                         .authenticationEntryPoint(authenticationEntryPoint)

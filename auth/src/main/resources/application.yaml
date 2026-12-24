@@ -35,10 +35,20 @@ security:
     cookie-same-site: Strict
 
   rate-limit:
-    login:
-      endpoint: /api/v1/auth/login
-      capacity: 5
-      refill-duration: 10m
+    limits:
+      login:
+        method: POST
+        endpoint: /api/v1/auth/login
+        capacity: 5
+        refill-duration: 10m
+        error-message: Too many login attempts. Try again later.
+
+      register:
+        method: POST
+        endpoint: /api/v1/auth/register
+        capacity: 3
+        refill-duration: 1h
+        error-message: Too many registration attempts. Try again later.
 
 management:
   endpoints:
