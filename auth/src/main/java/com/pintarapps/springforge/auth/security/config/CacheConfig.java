@@ -15,9 +15,20 @@ import java.time.Duration;
 @EnableConfigurationProperties(RateLimitConfig.class)
 public class CacheConfig {
 
+    private final RateLimitConfig rateLimitConfig;
+
+    public CacheConfig(RateLimitConfig rateLimitConfig) {
+        this.rateLimitConfig = rateLimitConfig;
+    }
+
     @Bean
     public Cache<String, Bucket> ipRateLimitCache() {
-        return Caffeine.newBuilder().expireAfterAccess(Duration.ofMinutes(15)).maximumSize(10_000).build();
+        Duration cacheExpiration = rateLimitConfig.limits().values().stream()
+                .map(RateLimitConfig.Limit::refillDuration)
+                .max(Duration::compareTo)
+                .orElse(Duration.ofHours(1))
+                .multipliedBy(2);
+        return Caffeine.newBuilder().expireAfterAccess(cacheExpiration).maximumSize(10_000).build();
     }
 
     @Bean
